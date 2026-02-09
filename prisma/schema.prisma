@@ -1,0 +1,27 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Job {
+  id              String    @id @default(cuid())
+  queueName       String    @map("queue_name")
+  jobId           String    @unique @map("job_id")
+  deduplicationKey String?  @map("deduplication_key")
+  status          String    @default("pending")
+  payload         String
+  result          String?
+  error           String?
+  attempts        Int       @default(0)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  completedAt     DateTime? @map("completed_at")
+
+  @@map("jobs")
+  @@index([queueName])
+  @@index([status])
+  @@index([deduplicationKey])
+}
