@@ -31,8 +31,10 @@ describe('Background Jobs (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await prisma.job.deleteMany({});
-  });
+  if (expect.getState().currentTestName?.includes('Worker')) return;
+  await prisma.job.deleteMany({});
+});
+
 
   describe('POST /jobs/enqueue', () => {
     it('should enqueue email job', async () => {
