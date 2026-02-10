@@ -1,4 +1,5 @@
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { JobRepository } from './job.repository';
@@ -25,24 +26,31 @@ export class JobService {
     // Select queue
     const queue = this.getQueue(dto.queueName);
 
-    // Add to BullMQ
-    const job = await queue.add(dto.queueName, dto.payload, {
-      attempts: 3,
-      backoff: {
-        type: 'exponential',
-        delay: 1000,
-      },
-      removeOnComplete: false,
-      removeOnFail: false,
-    });
+    const jobId = randomUUID();
 
-    // Track in database
+    // Track in database before enqueuing to avoid worker race
     const dbJob = await this.jobRepo.create({
       queueName: dto.queueName,
-      jobId: job.id!,
+      jobId,
       deduplicationKey: dto.deduplicationKey,
       payload: JSON.stringify(dto.payload),
     });
+
+    try {
+      await queue.add(dto.queueName, dto.payload, {
+        jobId,
+        attempts: 3,
+        backoff: {
+          type: 'exponential',
+          delay: 1000,
+        },
+        removeOnComplete: false,
+        removeOnFail: false,
+      });
+    } catch (error) {
+      await this.jobRepo.deleteById(dbJob.id);
+      throw error;
+    }
 
     return this.mapToDto(dbJob);
   }

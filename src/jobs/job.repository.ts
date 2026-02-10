@@ -29,6 +29,10 @@ export class JobRepository {
     return this.prisma.job.findFirst({ where: { deduplicationKey } });
   }
 
+  async deleteById(id: string): Promise<void> {
+    await this.prisma.job.delete({ where: { id } });
+  }
+
   async updateStatus(id: string, status: string, result?: string, error?: string): Promise<Job> {
     return this.prisma.job.update({
       where: { id },
